@@ -811,21 +811,21 @@ app.get('/api/news/china-tech', async (req: Request, res: Response) => {
 
     const searchUrlEn = `https://news.google.com/rss/search?q=(${encodeURIComponent(chineseTechDomains)})+(${encodeURIComponent(techKeywords)})+when:7d&hl=en-US&gl=US&ceid=US:en`;
     chinaTechPromises.push(
-      fetchRssFeed(searchUrlEn, 'Asia', 'Chinese Tech Monitor', 'CN', 'en'
+      fetchRssFeed(searchUrlEn, 'Asia', 'Chinese Tech Monitor', 'CN', 'en')
     );
 
     // Global coverage of Chinese technology advancement
     const intlTechSearch = `("China" OR "Chinese")+("semiconductor" OR "AI model" OR "robotics" OR "BYD" OR "Huawei" OR "SMIC" OR "CATL" OR "quantum computing" OR "Tiangong" OR "DeepSeek")+when:7d`;
     const intlSearchUrl = `https://news.google.com/rss/search?q=(${encodeURIComponent(intlTechSearch)})&hl=en-US&gl=US&ceid=US:en`;
     chinaTechPromises.push(
-      fetchRssFeed(intlSearchUrl, 'Asia', 'Global China Tech Coverage', 'CN', 'en'
+      fetchRssFeed(intlSearchUrl, 'Asia', 'Global China Tech Coverage', 'CN', 'en')
     );
 
     if (langKey === 'fr') {
       const frTechSearch = `(Chine OR chinois)+("intelligence artificielle" OR "semi-conducteur" OR "robotique" OR "véhicule électrique" OR "batterie" OR "Huawei" OR "BYD" OR "spatial" OR "quantique")+when:7d`;
       const frSearchUrl = `https://news.google.com/rss/search?q=(${encodeURIComponent(frTechSearch)})&hl=fr&gl=FR&ceid=FR:fr`;
       chinaTechPromises.push(
-        fetchRssFeed(frSearchUrl, 'Asia', 'Veille Tech Chine', 'CN', 'fr'
+        fetchRssFeed(frSearchUrl, 'Asia', 'Veille Tech Chine', 'CN', 'fr')
       );
     }
 
