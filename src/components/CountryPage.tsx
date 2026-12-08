@@ -23,6 +23,7 @@ import { fetchCountryNews } from '../services/newsService';
 import { ArticleCard } from './ArticleCard';
 import { useApp } from '../context/AppContext';
 import { classifyArticleTopic } from '../services/topicClassifier';
+import { sortNewsArticles, publicationTime, NewsSortMode } from '../services/articleDates';
 
 export const CountryPage: React.FC = () => {
   const {
@@ -75,6 +76,14 @@ export const CountryPage: React.FC = () => {
   const [selectedSourceType, setSelectedSourceType] = useState<PublisherType | 'All'>('All');
   const [selectedDateFilter, setSelectedDateFilter] = useState<'all' | '24h' | '3d' | '7d'>('all');
   const [countrySearch, setCountrySearch] = useState('');
+  const [sortMode, setSortMode] = useState<NewsSortMode>(() => {
+    try { return localStorage.getItem('morning_atlas_sort_mode') === 'top' ? 'top' : 'latest'; }
+    catch { return 'latest'; }
+  });
+  const changeSortMode = (mode: NewsSortMode) => {
+    setSortMode(mode);
+    try { localStorage.setItem('morning_atlas_sort_mode', mode); } catch { /* storage unavailable */ }
+  };
 
   // Fetch real country news
   const loadCountryNews = async (forceRefresh = false) => {
@@ -165,8 +174,8 @@ export const CountryPage: React.FC = () => {
           : 7 * 24 * 60 * 60 * 1000;
       result = result.filter((a) => {
         try {
-          const pub = new Date(a.pubDate).getTime();
-          return now - pub <= maxAgeMs;
+          const pub = publicationTime(a.pubDate);
+          return pub !== null && pub <= now && now - pub <= maxAgeMs;
         } catch {
           return true;
         }
@@ -184,7 +193,7 @@ export const CountryPage: React.FC = () => {
       );
     }
 
-    return result;
+    return sortNewsArticles(result, sortMode);
   };
 
   const filteredLocalArticles = useMemo(() => filterList(localArticles), [
@@ -196,6 +205,7 @@ export const CountryPage: React.FC = () => {
     selectedDateFilter,
     countrySearch,
     outlets,
+    sortMode,
   ]);
 
   const filteredIntlArticles = useMemo(() => filterList(internationalArticles), [
@@ -207,13 +217,14 @@ export const CountryPage: React.FC = () => {
     selectedDateFilter,
     countrySearch,
     outlets,
+    sortMode,
   ]);
 
   const filteredArticles = useMemo(() => {
     if (sourceMode === 'local') return filteredLocalArticles;
     if (sourceMode === 'international') return filteredIntlArticles;
     return filterList(articles);
-  }, [sourceMode, filteredLocalArticles, filteredIntlArticles, articles]);
+  }, [sourceMode, filteredLocalArticles, filteredIntlArticles, articles, sortMode]);
 
   // Extract distinct languages from country outlets
   const availableLanguages = useMemo(() => {
@@ -376,6 +387,16 @@ export const CountryPage: React.FC = () => {
               className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-md focus:outline-hidden text-stone-900 dark:text-stone-100"
             />
           </div>
+        </div>
+
+        <div className="mt-3 flex items-center gap-2 text-xs" role="group" aria-label={language === 'fr' ? 'Tri des articles' : 'Article sorting'}>
+          <span className="text-stone-500 font-medium">{language === 'fr' ? 'Trier' : 'Sort'}:</span>
+          {(['latest', 'top'] as NewsSortMode[]).map((mode) => (
+            <button key={mode} type="button" aria-pressed={sortMode === mode} onClick={() => changeSortMode(mode)}
+              className={`px-3 py-1.5 rounded-md border cursor-pointer ${sortMode === mode ? 'bg-purple-700 text-white border-purple-700' : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'}`}>
+              {mode === 'latest' ? (language === 'fr' ? 'Plus récents' : 'Latest') : (language === 'fr' ? 'À la une' : 'Top Stories')}
+            </button>
+          ))}
         </div>
 
         {/* 4. Filter Bar: Publication, Language, Category, Date, Source Type */}

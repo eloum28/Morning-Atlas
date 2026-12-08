@@ -150,7 +150,8 @@ export interface NewsArticle {
   isMultilateral?: boolean;  // True for international bodies, treaties, multi-region summits
   classificationConfidence: ClassificationConfidence;
   classificationReason?: string; // Machine-readable reason for audit and diagnostic review
-  pubDate: string;           // ISO 8601
+  pubDate: string | null;    // Valid ISO 8601, or null if unverified
+  dateStatus?: 'valid' | 'missing' | 'invalid' | 'future';
   summary?: string;
   language: string;
   category: NewsCategory;

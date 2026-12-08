@@ -30,10 +30,14 @@ export async function fetchGlobalNews(params: {
   region?: string;
   category?: string;
   topic?: string;
+  sort?: 'latest' | 'top';
+  limit?: number;
 }): Promise<NewsResponse> {
   const query = new URLSearchParams({
     lang: params.lang,
     refresh: params.refresh ? 'true' : 'false',
+    sort: params.sort || 'top',
+    limit: String(params.limit || 150),
   });
   if (params.region && params.region !== 'All') query.set('region', params.region);
   if (params.category && params.category !== 'All') query.set('category', params.category);
