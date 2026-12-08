@@ -141,6 +141,7 @@ export interface NewsArticle {
   publisherId?: string;
   publisherCountry?: string; // Stored separately from subject country
   publisherDomain?: string;
+  ownershipCategory?: OwnershipCategory;
   publisherVerified?: boolean; // Exact verified outlet domain/name or trusted configured feed
   discoveryMethod?: 'direct-rss' | 'aggregator';
   countryCode?: string;      // Primary subject country code
@@ -185,7 +186,7 @@ export interface ClusteredRelatedArticle {
   publisher: string;
   publisherCountry?: string;
   link: string;
-  pubDate?: string;
+  pubDate?: string | null;
   summary?: string;
   countryName?: string;
   countryCode?: string;
