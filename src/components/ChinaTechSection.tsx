@@ -244,7 +244,7 @@ export const ChinaTechSection: React.FC = () => {
                   {language === 'fr' ? 'À la une technologique' : 'Featured Technology Dispatch'}
                 </h2>
               </div>
-              <ArticleCard article={leadArticle} isLead={true} />
+              <ArticleCard article={leadArticle} featured />
             </div>
           )}
 
