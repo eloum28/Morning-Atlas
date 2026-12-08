@@ -11,6 +11,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import type { TopicPriority, TopicInterest } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({

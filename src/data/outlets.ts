@@ -2203,58 +2203,75 @@ export function getOutletsForCountry(countryCode: string): NewsOutlet[] {
   return NEWS_OUTLETS.filter((o) => o.countryCode.toUpperCase() === code);
 }
 
-// Helper: Look up outlet by domain or name
-export function findOutletByDomainOrName(domainOrName: string): NewsOutlet | undefined {
-  if (!domainOrName) return undefined;
-  const q = domainOrName.toLowerCase().trim();
+// Only exact verified domains (and their subdomains) or exact publisher names are trusted.
+// Never accept substring matches such as "bbc.com.evil.example" or "Fake BBC News".
+function normalizeOutletName(value: string): string {
+  return value.trim().toLowerCase().normalize('NFKC').replace(/\s+/g, ' ');
+}
 
-  // 1. Try domain match
-  for (const o of NEWS_OUTLETS) {
-    if (o.domain && (q === o.domain || q.endsWith('.' + o.domain) || o.domain.includes(q))) {
-      return o;
+function extractHostname(input: string): string | undefined {
+  const trimmed = input.trim();
+  try {
+    if (/^https?:\/\//i.test(trimmed)) {
+      return new URL(trimmed).hostname.toLowerCase().replace(/\.$/, '');
     }
-    if (o.domains && o.domains.some((d) => q === d || q.endsWith('.' + d) || d.includes(q))) {
-      return o;
+    if (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(trimmed)) {
+      return trimmed.toLowerCase().replace(/\.$/, '');
     }
+  } catch {
+    return undefined;
   }
+  return undefined;
+}
 
-  // 2. Try exact or partial name match
-  return NEWS_OUTLETS.find(
-    (o) =>
-      o.name.toLowerCase() === q ||
-      o.name.toLowerCase().includes(q) ||
-      q.includes(o.name.toLowerCase())
+function matchOutletDomain(host: string): NewsOutlet | undefined {
+  return NEWS_OUTLETS.find((outlet) =>
+    [outlet.domain, ...(outlet.domains || [])].some((domain) => {
+      if (!domain) return false;
+      const verified = domain.toLowerCase().replace(/\.$/, '');
+      return host === verified || host.endsWith('.' + verified);
+    })
   );
 }
 
-// Helper: Check if an outlet is verified local to a country
+function matchOutletName(name: string): NewsOutlet | undefined {
+  const requested = normalizeOutletName(name);
+  return NEWS_OUTLETS.find((outlet) => {
+    if (normalizeOutletName(outlet.name) === requested) return true;
+    // Exact published acronym, e.g. "Saudi Press Agency (SPA)" -> "SPA".
+    const acronym = outlet.name.match(/\(([A-Z]{2,8})\)/);
+    return acronym ? normalizeOutletName(acronym[1]) === requested : false;
+  });
+}
+
+export function findOutletByDomainOrName(domainOrName: string): NewsOutlet | undefined {
+  if (!domainOrName) return undefined;
+  const host = extractHostname(domainOrName);
+  return host ? matchOutletDomain(host) : matchOutletName(domainOrName);
+}
+
+/**
+ * A known original publisher domain is strongest evidence.
+ * Aggregator URLs identify the aggregator, not the original publisher:
+ * only an exact directory publisher name is accepted for these links.
+ * Unknown non-aggregator domains are never "verified" from a name alone.
+ */
+export function resolveVerifiedOutlet(publisher: string, link?: string): NewsOutlet | undefined {
+  if (!link) return matchOutletName(publisher);
+  const host = extractHostname(link);
+  if (!host) return undefined;
+  const byDomain = matchOutletDomain(host);
+  if (byDomain) return byDomain;
+  if (host === 'news.google.com' || host.endsWith('.news.google.com')) {
+    return matchOutletName(publisher);
+  }
+  return undefined;
+}
+
 export function isOutletLocalToCountry(publisher: string, countryCode: string, link?: string): boolean {
   if (!countryCode) return false;
-  const upperCode = countryCode.toUpperCase();
-
-  // Link hostname lookup
-  if (link) {
-    try {
-      const url = new URL(link);
-      const host = url.hostname.toLowerCase();
-      const matched = findOutletByDomainOrName(host);
-      if (matched) {
-        return matched.countryCode.toUpperCase() === upperCode;
-      }
-    } catch {
-      // not a valid URL
-    }
-  }
-
-  // Publisher name lookup
-  if (publisher) {
-    const matched = findOutletByDomainOrName(publisher);
-    if (matched) {
-      return matched.countryCode.toUpperCase() === upperCode;
-    }
-  }
-
-  return false;
+  const outlet = resolveVerifiedOutlet(publisher, link);
+  return Boolean(outlet && outlet.countryCode.toUpperCase() === countryCode.toUpperCase());
 }
 
 export function searchOutlets(query: string): NewsOutlet[] {
@@ -2286,20 +2303,7 @@ export interface OutletMetadataResult {
 }
 
 export function getOutletMetadata(publisher: string, link?: string): OutletMetadataResult {
-  let match: NewsOutlet | undefined = undefined;
-
-  if (link) {
-    try {
-      const url = new URL(link);
-      match = findOutletByDomainOrName(url.hostname.toLowerCase());
-    } catch {
-      // ignore
-    }
-  }
-
-  if (!match && publisher) {
-    match = findOutletByDomainOrName(publisher);
-  }
+  const match = resolveVerifiedOutlet(publisher, link);
 
   if (match) {
     return {
