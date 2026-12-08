@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:pr01": "tsx scripts/test-pr01-dates.ts"
+    "test:pr01": "tsx scripts/test-pr01-dates.ts",
+    "test:pr02": "tsx scripts/test-pr02-attribution.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

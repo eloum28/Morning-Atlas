@@ -14,6 +14,7 @@ import {
 } from './src/data/outlets';
 import { NewsArticle, Region, NewsCategory, PipelineDiagnostics, SourceOriginMode, TopicInterest } from './src/types';
 import { detectInvolvedCountries } from './src/services/countryDetector';
+import { attributeCountryArticle, partitionCountryArticles } from './src/services/articleAttribution';
 import { calculateImportanceScore, deduplicateAndClusterArticles, ensureRegionalDiversity } from './src/services/newsRanking';
 import { classifyArticleTopic } from './src/services/topicClassifier';
 
@@ -236,7 +237,6 @@ async function fetchRssFeed(
   defaultPublisher: string,
   defaultCountryCode: string = 'US',
   defaultLanguage: string = 'en',
-  forceDomestic: boolean = false
 ): Promise<NewsArticle[]> {
   try {
     const controller = new AbortController();
@@ -305,14 +305,8 @@ async function fetchRssFeed(
       const geoResult = detectInvolvedCountries(title, summary, defaultCountryCode, targetRegion);
 
       if (title && link) {
-        let pubCountry = outletMeta.publisherCountry;
-        if (!pubCountry && forceDomestic) {
-          pubCountry = defaultCountryCode;
-        }
-
-        const isLocal =
-          pubCountry === defaultCountryCode ||
-          isOutletLocalToCountry(publisher, defaultCountryCode, link);
+        const pubCountry = outletMeta.publisherCountry;
+        const isLocal = Boolean(pubCountry && pubCountry === defaultCountryCode);
 
         const article: NewsArticle = {
           id: crypto.createHash('sha256').update(`${link}|${title}`).digest('hex').substring(0, 24),
@@ -320,10 +314,11 @@ async function fetchRssFeed(
           link,
           publisher,
           publisherId: outletMeta.publisherId,
-          publisherCountry: pubCountry || defaultCountryCode,
+          publisherCountry: pubCountry,
+          publisherVerified: outletMeta.isEvaluated,
           publisherDomain: outletMeta.publisherDomain,
-          countryCode: geoResult.primaryCountry?.code || defaultCountryCode,
-          countryName: geoResult.primaryCountry?.nameEn || getCountryByCode(defaultCountryCode)?.nameEn,
+          countryCode: geoResult.primaryCountry?.code,
+          countryName: geoResult.primaryCountry?.nameEn,
           secondaryCountries: geoResult.secondaryCountries,
           involvedCountries: geoResult.involvedCountries,
           region: geoResult.region, // Strictly determined by subject or regional desk context
@@ -607,26 +602,13 @@ app.get('/api/news/country/:code', async (req: Request, res: Response) => {
     const localOutlets = getOutletsForCountry(code);
     const localPromises: Promise<NewsArticle[]>[] = [];
 
-    // A. Direct verified RSS feeds for national outlets
+    // A. Direct RSS feeds: configured outlets are the only trusted publisher identity.
+    // The geographic subject still comes from the article's title and summary.
     for (const outlet of localOutlets) {
-      if (outlet.feedUrl) {
+      if (outlet.feedUrl && outlet.verificationStatus === 'verified') {
         localPromises.push(
-          fetchRssFeed(outlet.feedUrl, country.region, outlet.name, code, outlet.language || langKey, true)
-            .then((items) =>
-              items.map((it) => ({
-                ...it,
-                publisher: outlet.name,
-                publisherId: outlet.id,
-                publisherCountry: code,
-                publisherDomain: outlet.domain,
-                isDomestic: true,
-                isLocalPublisher: true,
-                sourceOrigin: 'local' as const,
-                countryCode: code,
-                countryName: country.nameEn,
-                region: country.region,
-              }))
-            )
+          fetchRssFeed(outlet.feedUrl, country.region, outlet.name, code, outlet.language || langKey)
+            .then((items) => items.map((it) => attributeCountryArticle(it, code, outlet)))
             .catch(() => [])
         );
       }
@@ -680,26 +662,8 @@ app.get('/api/news/country/:code', async (req: Request, res: Response) => {
 
         const nativeSearchUrl = `https://news.google.com/rss/search?q=(${encodeURIComponent(domainQuery)})+when:7d&hl=${queryHl}&gl=${queryGl}&ceid=${queryCeid}`;
         localPromises.push(
-          fetchRssFeed(nativeSearchUrl, country.region, `${country.nameEn} Press`, code, queryHl, false)
-            .then((items) =>
-              items.map((it) => {
-                const matched = findOutletByDomainOrName(it.link) || findOutletByDomainOrName(it.publisher);
-                const isLocal = isOutletLocalToCountry(it.publisher, code, it.link) || (matched && matched.countryCode === code);
-                return {
-                  ...it,
-                  publisher: matched ? matched.name : it.publisher,
-                  publisherId: matched?.id,
-                  publisherCountry: matched?.countryCode || (isLocal ? code : 'US'),
-                  publisherDomain: matched?.domain,
-                  isDomestic: Boolean(isLocal),
-                  isLocalPublisher: Boolean(isLocal),
-                  sourceOrigin: isLocal ? ('local' as const) : ('international' as const),
-                  countryCode: code,
-                  countryName: country.nameEn,
-                  region: country.region,
-                };
-              })
-            )
+          fetchRssFeed(nativeSearchUrl, country.region, `${country.nameEn} Press`, code, queryHl)
+            .then((items) => items.map((it) => attributeCountryArticle(it, code)))
             .catch(() => [])
         );
 
@@ -707,26 +671,8 @@ app.get('/api/news/country/:code', async (req: Request, res: Response) => {
         if (queryHl !== 'en-US' && (langKey === 'en' || country.languages.includes('English'))) {
           const engSearchUrl = `https://news.google.com/rss/search?q=(${encodeURIComponent(domainQuery)})+when:7d&hl=en-US&gl=${code}&ceid=${code}:en`;
           localPromises.push(
-            fetchRssFeed(engSearchUrl, country.region, `${country.nameEn} English Press`, code, 'en', false)
-              .then((items) =>
-                items.map((it) => {
-                  const matched = findOutletByDomainOrName(it.link) || findOutletByDomainOrName(it.publisher);
-                  const isLocal = isOutletLocalToCountry(it.publisher, code, it.link) || (matched && matched.countryCode === code);
-                  return {
-                    ...it,
-                    publisher: matched ? matched.name : it.publisher,
-                    publisherId: matched?.id,
-                    publisherCountry: matched?.countryCode || (isLocal ? code : 'US'),
-                    publisherDomain: matched?.domain,
-                    isDomestic: Boolean(isLocal),
-                    isLocalPublisher: Boolean(isLocal),
-                    sourceOrigin: isLocal ? ('local' as const) : ('international' as const),
-                    countryCode: code,
-                    countryName: country.nameEn,
-                    region: country.region,
-                  };
-                })
-              )
+            fetchRssFeed(engSearchUrl, country.region, `${country.nameEn} English Press`, code, 'en')
+              .then((items) => items.map((it) => attributeCountryArticle(it, code)))
               .catch(() => [])
           );
         }
@@ -740,31 +686,8 @@ app.get('/api/news/country/:code', async (req: Request, res: Response) => {
         ? `https://news.google.com/rss/search?q=${encodedCountryName}+when:7d&hl=fr&gl=FR&ceid=FR:fr`
         : `https://news.google.com/rss/search?q=${encodedCountryName}+when:7d&hl=en-US&gl=US&ceid=US:en`;
 
-    const intlPromise = fetchRssFeed(intlUrl, country.region, 'International Wire', 'US', langKey, false)
-      .then((items) =>
-        items.map((it) => {
-          const isActuallyLocal = isOutletLocalToCountry(it.publisher, code, it.link);
-          if (isActuallyLocal) {
-            return {
-              ...it,
-              isDomestic: true,
-              isLocalPublisher: true,
-              sourceOrigin: 'local' as const,
-              publisherCountry: code,
-              countryCode: code,
-              countryName: country.nameEn,
-            };
-          }
-          return {
-            ...it,
-            isDomestic: false,
-            isLocalPublisher: false,
-            sourceOrigin: 'international' as const,
-            countryCode: code,
-            countryName: country.nameEn,
-          };
-        })
-      )
+    const intlPromise = fetchRssFeed(intlUrl, country.region, 'International Wire', 'US', langKey)
+      .then((items) => items.map((it) => attributeCountryArticle(it, code)))
       .catch(() => []);
 
     const [localResultsNested, intlResults] = await Promise.all([
@@ -772,19 +695,11 @@ app.get('/api/news/country/:code', async (req: Request, res: Response) => {
       intlPromise,
     ]);
 
-    const rawLocal: NewsArticle[] = localResultsNested.flat();
-    const rawIntl: NewsArticle[] = intlResults;
-
-    // Strict local isolation: ONLY articles published by outlets based in this country
-    const verifiedLocal = rawLocal.filter(
-      (a) => a.publisherCountry === code || isOutletLocalToCountry(a.publisher, code, a.link)
-    );
-    // International: Foreign outlets reporting on this country
-    const foreignFromLocal = rawLocal.filter(
-      (a) => a.publisherCountry !== code && !isOutletLocalToCountry(a.publisher, code, a.link)
-    );
-    const verifiedIntl = [...rawIntl, ...foreignFromLocal].filter(
-      (a) => a.publisherCountry !== code && !isOutletLocalToCountry(a.publisher, code, a.link)
+    // A verified domestic publisher found via ANY discovery path belongs to Local.
+    // Foreign and unverified publishers never leak into the verified Local view.
+    const { local: verifiedLocal, international: verifiedIntl } = partitionCountryArticles(
+      [...localResultsNested.flat(), ...intlResults],
+      code
     );
 
     const dedupedLocal = deduplicateAndClusterArticles(verifiedLocal);
@@ -917,17 +832,14 @@ app.get('/api/news/china-tech', async (req: Request, res: Response) => {
     const nested = await Promise.all(chinaTechPromises);
     const flat = nested.flat().map((art) => {
       const meta = getOutletMetadata(art.publisher, art.link);
-      const isDomesticChinese =
-        meta.publisherCountry === 'CN' ||
-        art.publisherCountry === 'CN' ||
-        isOutletLocalToCountry(art.publisher, 'CN', art.link);
+      const isDomesticChinese = meta.publisherCountry === 'CN';
 
       return {
         ...art,
         topicInterest: 'china-tech' as const,
-        countryCode: 'CN',
-        countryName: 'China',
-        region: 'Asia' as Region,
+        // Keep the detected subject and region even for China-tech coverage.
+        publisherCountry: meta.publisherCountry,
+        publisherVerified: meta.isEvaluated,
         isDomestic: Boolean(isDomesticChinese),
         isLocalPublisher: Boolean(isDomesticChinese),
         sourceOrigin: isDomesticChinese ? ('local' as const) : ('international' as const),

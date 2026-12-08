@@ -242,6 +242,12 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
             </>
           )}
 
+          {article.publisherVerified === false && (
+            <span className="text-stone-500 dark:text-stone-400 text-[11px]" title={language === 'fr' ? 'Éditeur non vérifié dans le répertoire' : 'Publisher not verified in the source directory'}>
+              {language === 'fr' ? 'Éditeur non vérifié' : 'Publisher unverified'}
+            </span>
+          )}
+
           {/* Related secondary regions (cross-region discovery) */}
           {article.relatedRegions && article.relatedRegions.length > 0 && (
             <>
