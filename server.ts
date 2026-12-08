@@ -2,6 +2,7 @@ import express, { Request, Response } from 'express';
 import { XMLParser } from 'fast-xml-parser';
 import path from 'path';
 import crypto from 'crypto';
+import { parsePublicationDate, parseNewsSortMode, sortNewsArticles } from './src/services/articleDates';
 import { fileURLToPath } from 'url';
 import { COUNTRIES, getCountryByCode, REGIONS_LIST } from './src/data/countries';
 import {
@@ -273,19 +274,9 @@ async function fetchRssFeed(
       let title = typeof item.title === 'string' ? item.title : item.title?.['#text'] || '';
       let link = typeof item.link === 'string' ? item.link : item.link?.['@_href'] || item.link?.['#text'] || '';
       
-      // Real publication date parsing
-      let rawDate = item.pubDate || item.published || item.updated || item['dc:date'];
-      let pubDateIso: string;
-      try {
-        const parsedDate = new Date(rawDate);
-        if (!isNaN(parsedDate.getTime())) {
-          pubDateIso = parsedDate.toISOString();
-        } else {
-          pubDateIso = new Date().toISOString();
-        }
-      } catch {
-        pubDateIso = new Date().toISOString();
-      }
+      // Missing, invalid and future dates must never masquerade as freshly published.
+      const rawDate = item.pubDate || item.published || item.updated || item['dc:date'];
+      const { pubDate: pubDateIso, dateStatus } = parsePublicationDate(rawDate);
 
       let rawDesc = item.description || item.summary || item['content:encoded'] || '';
       if (typeof rawDesc !== 'string') rawDesc = rawDesc?.['#text'] || '';
@@ -341,6 +332,7 @@ async function fetchRssFeed(
           classificationConfidence: geoResult.confidence,
           classificationReason: geoResult.classificationReason,
           pubDate: pubDateIso,
+          dateStatus,
           summary: summary.length > 280 ? summary.substring(0, 280) + '...' : summary,
           language: defaultLanguage,
           category,
@@ -526,7 +518,7 @@ async function buildAggregatedNews(langKey: 'en' | 'fr') {
 
 // 1. GET /api/news - Global aggregated news
 app.get('/api/news', async (req: Request, res: Response) => {
-  const { lang = 'en', refresh = 'false', region, category, topic, limit = '60' } = req.query;
+  const { lang = 'en', refresh = 'false', region, category, topic, limit = '60', sort = 'top' } = req.query;
   const langKey = lang === 'fr' ? 'fr' : 'en';
   const cacheKey = `briefing_all_regions_${langKey}`;
 
@@ -578,9 +570,10 @@ app.get('/api/news', async (req: Request, res: Response) => {
   }
 
   const numLimit = Math.min(parseInt(limit as string, 10) || 60, 150);
+  const ordered = sortNewsArticles(filtered, parseNewsSortMode(sort));
 
   res.json({
-    articles: filtered.slice(0, numLimit),
+    articles: ordered.slice(0, numLimit),
     articlesByRegion,
     total: filtered.length,
     diagnostics: pipelineDiagnostics,
@@ -591,7 +584,7 @@ app.get('/api/news', async (req: Request, res: Response) => {
 // 2. GET /api/news/country/:code - Country-specific dashboard news with verified local outlets
 app.get('/api/news/country/:code', async (req: Request, res: Response) => {
   const code = (req.params.code || 'US').toUpperCase();
-  const { lang = 'en', mode = 'local', publisher = '', topic = '', refresh = 'false' } = req.query;
+  const { lang = 'en', mode = 'local', publisher = '', topic = '', refresh = 'false', sort = 'top' } = req.query;
   const country = getCountryByCode(code);
 
   if (!country) {
@@ -856,11 +849,12 @@ app.get('/api/news/country/:code', async (req: Request, res: Response) => {
     returnedArticles = filteredLocal;
   }
 
+  const sortMode = parseNewsSortMode(sort);
   res.json({
     country,
-    articles: returnedArticles,
-    localArticles: filteredLocal,
-    internationalArticles: filteredIntl,
+    articles: sortNewsArticles(returnedArticles, sortMode),
+    localArticles: sortNewsArticles(filteredLocal, sortMode),
+    internationalArticles: sortNewsArticles(filteredIntl, sortMode),
     noLocalAvailable: filteredLocal.length === 0,
     mode: reqMode,
     total: returnedArticles.length,

@@ -42,10 +42,14 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
   const [showTranslateMenu, setShowTranslateMenu] = useState(false);
 
   // Format relative or clean date
-  const formatTimeAgo = (dateStr: string) => {
+  const formatTimeAgo = (dateStr: string | null) => {
+    if (!dateStr) return language === 'fr' ? 'Date indisponible' : 'Date unavailable';
     try {
       const pub = new Date(dateStr);
-      const diffMs = Date.now() - pub.getTime();
+      if (!Number.isFinite(pub.getTime()) || pub.getTime() > Date.now() + 5 * 60 * 1000) {
+        return language === 'fr' ? 'Date indisponible' : 'Date unavailable';
+      }
+      const diffMs = Math.max(0, Date.now() - pub.getTime());
       const diffMins = Math.floor(diffMs / (1000 * 60));
       const diffHours = Math.floor(diffMins / 60);
       const diffDays = Math.floor(diffHours / 24);
@@ -64,7 +68,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
         day: 'numeric',
       });
     } catch {
-      return '';
+      return language === 'fr' ? 'Date indisponible' : 'Date unavailable';
     }
   };
 
