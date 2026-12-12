@@ -17,6 +17,7 @@ import { detectInvolvedCountries } from './src/services/countryDetector';
 import { attributeCountryArticle, partitionCountryArticles } from './src/services/articleAttribution';
 import { calculateImportanceScore, deduplicateAndClusterArticles, ensureRegionalDiversity } from './src/services/newsRanking';
 import { classifyArticleTopic } from './src/services/topicClassifier';
+import { resolveArticleImage } from './src/services/articleImageFallback';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -544,6 +545,19 @@ async function buildAggregatedNews(langKey: 'en' | 'fr') {
 }
 
 // 1. GET /api/news - Global aggregated news
+
+app.get('/api/news/image', async (req: Request, res: Response) => {
+  const link = typeof req.query.url === 'string' ? req.query.url : '';
+  if (!link || link.length > 2048) {
+    res.status(400).json({ imageUrl: null });
+    return;
+  }
+  // Public publisher webpages only; resolver validates domain and network address.
+  const imageUrl = await resolveArticleImage(link);
+  res.setHeader('Cache-Control', 'public, max-age=600');
+  res.json({ imageUrl });
+});
+
 app.get('/api/news', async (req: Request, res: Response) => {
   const { lang = 'en', refresh = 'false', region, category, topic, limit = '60', sort = 'top' } = req.query;
   const langKey = lang === 'fr' ? 'fr' : 'en';
