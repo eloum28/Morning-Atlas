@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ExternalLink,
   Bookmark,
@@ -40,6 +40,41 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
   const [isTranslating, setIsTranslating] = useState(false);
   const [showTranslated, setShowTranslated] = useState(false);
   const [showTranslateMenu, setShowTranslateMenu] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const articleRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (article.imageUrl && !imageFailed) return;
+    const element = articleRef.current;
+    if (!element) return;
+    const controller = new AbortController();
+    let requested = false;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || requested) return;
+      requested = true;
+      observer.disconnect();
+      fetch('/api/news/image?url=' + encodeURIComponent(article.link), {
+        signal: controller.signal,
+      })
+        .then((response) => response.ok ? response.json() : null)
+        .then((data) => {
+          if (!controller.signal.aborted && typeof data?.imageUrl === 'string') {
+            setFallbackUrl(data.imageUrl);
+          }
+        })
+        .catch(() => { /* publisher disallows metadata extraction; stay text-only */ });
+    }, { rootMargin: '250px' });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      controller.abort();
+    };
+  }, [article.link, article.imageUrl, imageFailed]);
+
+  const displayedImage = (!imageFailed ? article.imageUrl : null)
+    || (!fallbackFailed ? fallbackUrl : null);
 
   // Format relative or clean date
   const formatTimeAgo = (dateStr: string | null) => {
@@ -110,6 +145,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
 
   return (
     <article
+      ref={articleRef}
       className={`group flex flex-col justify-between bg-white dark:bg-stone-900/90 rounded-lg border border-stone-200/90 dark:border-stone-800 p-5 transition-all duration-200 hover:border-stone-400 dark:hover:border-stone-700 hover:shadow-xs ${
         featured ? 'lg:col-span-2 bg-[#FDFCFA] dark:bg-stone-900' : ''
       }`}
@@ -267,6 +303,20 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
             {formatTimeAgo(article.pubDate)}
           </span>
         </div>
+
+
+        {/* Publisher image; no empty placeholder for text-only feeds. */}
+        {displayedImage && (
+          <a href={article.link} target="_blank" rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            className="block mb-3 overflow-hidden rounded-md bg-stone-100 dark:bg-stone-800"
+            aria-label={currentTitle}>
+            <img src={displayedImage} alt="" loading="lazy" decoding="async"
+              referrerPolicy="no-referrer" onError={() => displayedImage === article.imageUrl ? setImageFailed(true) : setFallbackFailed(true)}
+              className={`w-full object-cover transition-transform duration-300 group-hover:scale-[1.015] ${featured ? 'aspect-[16/7]' : 'aspect-[16/9]'}`}
+            />
+          </a>
+        )}
 
         {/* Headline */}
         <h3

@@ -17,6 +17,7 @@ import { detectInvolvedCountries } from './src/services/countryDetector';
 import { attributeCountryArticle, partitionCountryArticles } from './src/services/articleAttribution';
 import { calculateImportanceScore, deduplicateAndClusterArticles, ensureRegionalDiversity } from './src/services/newsRanking';
 import { classifyArticleTopic } from './src/services/topicClassifier';
+import { resolveArticleImage } from './src/services/articleImageFallback';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,6 +57,37 @@ function cleanHtml(html: string): string {
     .replace(/&gt;/g, '>')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+
+function extractArticleImage(item: any, rawDescription: string): string | undefined {
+  const candidates: unknown[] = [];
+  const addMedia = (media: any) => {
+    for (const entry of Array.isArray(media) ? media : media ? [media] : []) {
+      if (typeof entry === 'string') candidates.push(entry);
+      else if (entry && typeof entry === 'object') {
+        candidates.push(entry['@_url'], entry.url, entry['@_href']);
+      }
+    }
+  };
+  addMedia(item['media:content']);
+  addMedia(item['media:thumbnail']);
+  addMedia(item.enclosure);
+  addMedia(item['itunes:image']);
+  for (const html of [rawDescription, item['content:encoded']]) {
+    const markup = typeof html === 'string' ? html : html?.['#text'];
+    if (typeof markup !== 'string') continue;
+    const match = markup.match(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i);
+    if (match) candidates.push(match[1]);
+  }
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    try {
+      const url = new URL(candidate.replace(/&amp;/g, '&').trim());
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+    } catch { /* malformed URL */ }
+  }
+  return undefined;
 }
 
 // Categorization helper
@@ -329,6 +361,7 @@ async function fetchRssFeed(
           pubDate: pubDateIso,
           dateStatus,
           summary: summary.length > 280 ? summary.substring(0, 280) + '...' : summary,
+          imageUrl: extractArticleImage(item, rawDesc),
           language: defaultLanguage,
           category,
           isOpinion: geoResult.isOpinion,
@@ -512,6 +545,19 @@ async function buildAggregatedNews(langKey: 'en' | 'fr') {
 }
 
 // 1. GET /api/news - Global aggregated news
+
+app.get('/api/news/image', async (req: Request, res: Response) => {
+  const link = typeof req.query.url === 'string' ? req.query.url : '';
+  if (!link || link.length > 2048) {
+    res.status(400).json({ imageUrl: null });
+    return;
+  }
+  // Public publisher webpages only; resolver validates domain and network address.
+  const imageUrl = await resolveArticleImage(link);
+  res.setHeader('Cache-Control', 'public, max-age=600');
+  res.json({ imageUrl });
+});
+
 app.get('/api/news', async (req: Request, res: Response) => {
   const { lang = 'en', refresh = 'false', region, category, topic, limit = '60', sort = 'top' } = req.query;
   const langKey = lang === 'fr' ? 'fr' : 'en';

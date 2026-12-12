@@ -156,6 +156,7 @@ export interface NewsArticle {
   pubDate: string | null;    // Valid ISO 8601, or null if unverified
   dateStatus?: 'valid' | 'missing' | 'invalid' | 'future';
   summary?: string;
+  imageUrl?: string; // Publisher-provided RSS thumbnail
   language: string;
   category: NewsCategory;
   isOpinion?: boolean;       // Distinguished from news reporting
