@@ -58,6 +58,37 @@ function cleanHtml(html: string): string {
     .trim();
 }
 
+
+function extractArticleImage(item: any, rawDescription: string): string | undefined {
+  const candidates: unknown[] = [];
+  const addMedia = (media: any) => {
+    for (const entry of Array.isArray(media) ? media : media ? [media] : []) {
+      if (typeof entry === 'string') candidates.push(entry);
+      else if (entry && typeof entry === 'object') {
+        candidates.push(entry['@_url'], entry.url, entry['@_href']);
+      }
+    }
+  };
+  addMedia(item['media:content']);
+  addMedia(item['media:thumbnail']);
+  addMedia(item.enclosure);
+  addMedia(item['itunes:image']);
+  for (const html of [rawDescription, item['content:encoded']]) {
+    const markup = typeof html === 'string' ? html : html?.['#text'];
+    if (typeof markup !== 'string') continue;
+    const match = markup.match(/<img\\b[^>]*?\\bsrc\\s*=\\s*["']([^"']+)["']/i);
+    if (match) candidates.push(match[1]);
+  }
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    try {
+      const url = new URL(candidate.replace(/&amp;/g, '&').trim());
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
+    } catch { /* malformed URL */ }
+  }
+  return undefined;
+}
+
 // Categorization helper
 function detectCategory(title: string, summary: string): NewsCategory {
   const text = `${title} ${summary}`.toLowerCase();
@@ -329,6 +360,7 @@ async function fetchRssFeed(
           pubDate: pubDateIso,
           dateStatus,
           summary: summary.length > 280 ? summary.substring(0, 280) + '...' : summary,
+          imageUrl: extractArticleImage(item, rawDesc),
           language: defaultLanguage,
           category,
           isOpinion: geoResult.isOpinion,
