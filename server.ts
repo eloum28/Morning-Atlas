@@ -76,7 +76,7 @@ function extractArticleImage(item: any, rawDescription: string): string | undefi
   for (const html of [rawDescription, item['content:encoded']]) {
     const markup = typeof html === 'string' ? html : html?.['#text'];
     if (typeof markup !== 'string') continue;
-    const match = markup.match(/<img\\b[^>]*?\\bsrc\\s*=\\s*["']([^"']+)["']/i);
+    const match = markup.match(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i);
     if (match) candidates.push(match[1]);
   }
   for (const candidate of candidates) {
