@@ -10,6 +10,7 @@ const MAX_HTML_BYTES = 512 * 1024;
 const TIMEOUT_MS = 3500;
 const MAX_CONCURRENT = 5;
 let active = 0;
+const waiters: Array<() => void> = [];
 
 const blocked = new BlockList();
 for (const [base, prefix] of [
@@ -66,9 +67,7 @@ export function imageFromArticleHtml(html: string, articleUrl: string): string |
 async function fetchPublisherHtml(url: URL): Promise<string | null> {
   // Pin the connection to a validated public IPv4 address, rejecting internal
   // and cloud metadata networks. Never follow redirects to another host.
-  let addresses: Awaited<ReturnType<typeof lookup>>;
-  try { addresses = await lookup(url.hostname, { all: true, family: 4 }); }
-  catch { return null; }
+  const addresses = await lookup(url.hostname, { all: true, family: 4 }).catch(() => []);
   if (!Array.isArray(addresses) || addresses.length === 0 ||
       addresses.some(({ address }) => blocked.check(address, 'ipv4'))) return null;
   const address = addresses[0].address;
@@ -109,7 +108,10 @@ export async function resolveArticleImage(link: string): Promise<string | null> 
   const key = url.href;
   const cached = imageCache.get(key);
   if (cached && cached.expires > Date.now()) return cached.value;
-  if (active >= MAX_CONCURRENT) return null;
+  if (active >= MAX_CONCURRENT) {
+    if (waiters.length >= 40) return null;
+    await new Promise<void>((resolve) => waiters.push(resolve));
+  }
   active++;
   try {
     const html = await fetchPublisherHtml(url);
@@ -121,5 +123,6 @@ export async function resolveArticleImage(link: string): Promise<string | null> 
     return null;
   } finally {
     active--;
+    waiters.shift()?.();
   }
 }
