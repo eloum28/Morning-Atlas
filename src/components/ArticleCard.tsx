@@ -40,6 +40,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
   const [isTranslating, setIsTranslating] = useState(false);
   const [showTranslated, setShowTranslated] = useState(false);
   const [showTranslateMenu, setShowTranslateMenu] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   // Format relative or clean date
   const formatTimeAgo = (dateStr: string | null) => {
@@ -267,6 +268,20 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, featured = fa
             {formatTimeAgo(article.pubDate)}
           </span>
         </div>
+
+
+        {/* Publisher image; no empty placeholder for text-only feeds. */}
+        {article.imageUrl && !imageFailed && (
+          <a href={article.link} target="_blank" rel="noopener noreferrer"
+            onClick={handleLinkClick}
+            className="block mb-3 overflow-hidden rounded-md bg-stone-100 dark:bg-stone-800"
+            aria-label={currentTitle}>
+            <img src={article.imageUrl} alt="" loading="lazy" decoding="async"
+              referrerPolicy="no-referrer" onError={() => setImageFailed(true)}
+              className={`w-full object-cover transition-transform duration-300 group-hover:scale-[1.015] ${featured ? 'aspect-[16/7]' : 'aspect-[16/9]'}`}
+            />
+          </a>
+        )}
 
         {/* Headline */}
         <h3
