@@ -1131,6 +1131,171 @@ export const NEWS_OUTLETS: NewsOutlet[] = [
     description: 'Major American daily focused on national politics and world reporting.',
   },
 
+  {
+    "id": "us-democracy-now",
+    "name": "Democracy Now!",
+    "countryCode": "US",
+    "countryName": "United States",
+    "url": "https://www.democracynow.org",
+    "domain": "democracynow.org",
+    "domains": [
+      "democracynow.org",
+      "www.democracynow.org"
+    ],
+    "language": "English",
+    "publisherType": "digital",
+    "category": "Digital Media",
+    "ownership": "Non-Profit / Trust",
+    "ownershipCategory": "non-profit",
+    "editorialIndependence": "Unknown",
+    "politicalPerspective": "Left-leaning",
+    "factualReliability": "Not rated",
+    "paywallStatus": "Free",
+    "isLocalPublisher": true,
+    "verificationStatus": "provisional"
+  },
+  {
+    "id": "us-ms-now",
+    "name": "MS NOW",
+    "countryCode": "US",
+    "countryName": "United States",
+    "url": "https://www.ms.now",
+    "domain": "ms.now",
+    "domains": [
+      "ms.now",
+      "www.ms.now",
+      "msnbc.com",
+      "www.msnbc.com"
+    ],
+    "language": "English",
+    "publisherType": "broadcaster",
+    "category": "Digital Media",
+    "ownership": "Private",
+    "ownershipCategory": "commercial",
+    "editorialIndependence": "Unknown",
+    "politicalPerspective": "Left-leaning",
+    "factualReliability": "Not rated",
+    "paywallStatus": "Free",
+    "isLocalPublisher": true,
+    "verificationStatus": "provisional"
+  },
+  {
+    "id": "us-cnn",
+    "name": "CNN",
+    "countryCode": "US",
+    "countryName": "United States",
+    "url": "https://www.cnn.com",
+    "domain": "cnn.com",
+    "domains": [
+      "cnn.com",
+      "www.cnn.com",
+      "edition.cnn.com"
+    ],
+    "language": "English",
+    "publisherType": "broadcaster",
+    "category": "Digital Media",
+    "ownership": "Private",
+    "ownershipCategory": "commercial",
+    "editorialIndependence": "Unknown",
+    "politicalPerspective": "Center-left",
+    "factualReliability": "Not rated",
+    "paywallStatus": "Free",
+    "isLocalPublisher": true,
+    "verificationStatus": "provisional"
+  },
+  {
+    "id": "us-nbc",
+    "name": "NBC News",
+    "countryCode": "US",
+    "countryName": "United States",
+    "url": "https://www.nbcnews.com",
+    "domain": "nbcnews.com",
+    "domains": [
+      "nbcnews.com",
+      "www.nbcnews.com"
+    ],
+    "language": "English",
+    "publisherType": "broadcaster",
+    "category": "Digital Media",
+    "ownership": "Private",
+    "ownershipCategory": "commercial",
+    "editorialIndependence": "Unknown",
+    "politicalPerspective": "Center-left",
+    "factualReliability": "Not rated",
+    "paywallStatus": "Free",
+    "isLocalPublisher": true,
+    "verificationStatus": "provisional"
+  },
+  {
+    "id": "us-nypost",
+    "name": "New York Post",
+    "countryCode": "US",
+    "countryName": "United States",
+    "url": "https://nypost.com",
+    "domain": "nypost.com",
+    "domains": [
+      "nypost.com",
+      "www.nypost.com"
+    ],
+    "language": "English",
+    "publisherType": "newspaper",
+    "category": "Private Newspaper",
+    "ownership": "Private",
+    "ownershipCategory": "commercial",
+    "editorialIndependence": "Unknown",
+    "politicalPerspective": "Center-right",
+    "factualReliability": "Not rated",
+    "paywallStatus": "Free",
+    "isLocalPublisher": true,
+    "verificationStatus": "provisional"
+  },
+  {
+    "id": "us-fox",
+    "name": "Fox News",
+    "countryCode": "US",
+    "countryName": "United States",
+    "url": "https://www.foxnews.com",
+    "domain": "foxnews.com",
+    "domains": [
+      "foxnews.com",
+      "www.foxnews.com"
+    ],
+    "language": "English",
+    "publisherType": "broadcaster",
+    "category": "Digital Media",
+    "ownership": "Private",
+    "ownershipCategory": "commercial",
+    "editorialIndependence": "Unknown",
+    "politicalPerspective": "Right-leaning",
+    "factualReliability": "Not rated",
+    "paywallStatus": "Free",
+    "isLocalPublisher": true,
+    "verificationStatus": "provisional"
+  },
+  {
+    "id": "us-newsmax",
+    "name": "Newsmax",
+    "countryCode": "US",
+    "countryName": "United States",
+    "url": "https://www.newsmax.com",
+    "domain": "newsmax.com",
+    "domains": [
+      "newsmax.com",
+      "www.newsmax.com"
+    ],
+    "language": "English",
+    "publisherType": "broadcaster",
+    "category": "Digital Media",
+    "ownership": "Private",
+    "ownershipCategory": "commercial",
+    "editorialIndependence": "Unknown",
+    "politicalPerspective": "Right-leaning",
+    "factualReliability": "Not rated",
+    "paywallStatus": "Free",
+    "isLocalPublisher": true,
+    "verificationStatus": "provisional"
+  },
+
   // ==========================================
   // UNITED KINGDOM (GB)
   // ==========================================
