@@ -25,6 +25,11 @@ import { useApp } from '../context/AppContext';
 import { classifyArticleTopic } from '../services/topicClassifier';
 import { sortNewsArticles, publicationTime, NewsSortMode } from '../services/articleDates';
 
+const leaningCode = (perspective: string): string => ({
+  'Left-leaning': 'L', 'Center-left': 'CL', 'Center': 'C',
+  'Center-right': 'CR', 'Right-leaning': 'R',
+} as Record<string, string>)[perspective] || '—';
+
 export const CountryPage: React.FC = () => {
   const {
     language,
@@ -567,7 +572,7 @@ export const CountryPage: React.FC = () => {
                     {language === 'fr' ? 'Consulter les rédactions officielles :' : 'Browse official newspaper websites:'}
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    {outlets.slice(0, 6).map((o) => (
+                    {outlets.map((o) => (
                       <a
                         key={o.id}
                         href={o.url}
@@ -575,7 +580,7 @@ export const CountryPage: React.FC = () => {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1 bg-stone-50 dark:bg-stone-800/80 border border-stone-200 dark:border-stone-700 rounded text-xs text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white"
                       >
-                        <span>{o.name}</span>
+                        <span>{o.name} <span title={o.politicalPerspective}>({leaningCode(o.politicalPerspective)})</span></span>
                         <ExternalLink className="w-2.5 h-2.5 text-stone-400" />
                       </a>
                     ))}
@@ -687,6 +692,21 @@ export const CountryPage: React.FC = () => {
         </div>
       )}
 
+      {/* Permanent publisher directory, independent of feed availability. */}
+      <section className="bg-white dark:bg-stone-900 rounded-lg border border-stone-200 dark:border-stone-800 p-4">
+        <h2 className="font-serif font-bold uppercase tracking-wider text-sm border-b pb-2">{language === 'fr' ? 'Médias locaux' : 'Local Publishers'}</h2>
+        <p className="text-xs text-stone-500 my-2">{outlets.length} {language === 'fr' ? 'médias répertoriés' : 'listed publishers'}</p>
+        <p className="text-xs text-stone-500 mb-2">{language === 'fr' ? 'L gauche · CL centre-gauche · C centre · CR centre-droit · R droite · — non évalué' : 'L Left · CL Center-left · C Center · CR Center-right · R Right · — Not rated'} — {language === 'fr' ? 'orientations indicatives' : 'approximate leanings'}</p>
+        <div className="divide-y divide-stone-200 dark:divide-stone-700">
+          {[...outlets].sort((a,b) => a.name.localeCompare(b.name)).map(outlet => (
+            <div key={outlet.id} className="flex items-center justify-between gap-3 py-3">
+              <span className="text-sm font-medium">{outlet.name} <span className="text-xs font-mono text-stone-500" title={outlet.politicalPerspective}>({leaningCode(outlet.politicalPerspective)})</span></span>
+              <a href={outlet.url} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded border border-violet-300 bg-violet-50 dark:bg-violet-950 px-3 py-2 text-xs font-medium text-violet-700 dark:text-violet-200">{language === 'fr' ? 'Visiter le site' : 'Visit site'} ↗</a>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* 6. Directory: "News Outlets in This Country" */}
       <section className="bg-white dark:bg-stone-900/90 rounded-xl border border-stone-200/90 dark:border-stone-800 p-6 sm:p-8 shadow-xs">
         <div className="border-b border-stone-200 dark:border-stone-800 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -736,7 +756,7 @@ export const CountryPage: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="font-serif font-bold text-stone-900 dark:text-white text-base">
-                          {outlet.name}
+                          {outlet.name} <span className="text-xs font-mono text-stone-500" title={outlet.politicalPerspective}>({leaningCode(outlet.politicalPerspective)})</span>
                         </h3>
                         {outlet.domain && (
                           <span className="text-[11px] font-mono text-stone-400">
