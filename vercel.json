@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "",
+  "outputDirectory": "retired",
+  "routes": [
+    {
+      "src": "/(.*)",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://tmnews.gestionimo.com/",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer"
+      }
+    }
+  ]
+}
